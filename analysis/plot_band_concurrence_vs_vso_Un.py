@@ -355,14 +355,207 @@ def make_figures(res: dict) -> None:
     plt.close(fig)
 
 
+def compute_vso_derivatives(vsos: np.ndarray, C_band: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Compute first and second finite-difference derivatives w.r.t. V_SO."""
+    d1 = np.gradient(C_band, vsos, axis=2, edge_order=2)
+    d2 = np.gradient(d1, vsos, axis=2, edge_order=2)
+    return d1, d2
+
+
+def make_derivative_figures(res: dict) -> tuple[np.ndarray, np.ndarray]:
+    vsos = res["V_SO"]
+    C_band = res["C_band"]
+    sc_mask = res["sc_mask"]
+    d1, d2 = compute_vso_derivatives(vsos, C_band)
+
+    n_colors = [
+        "#d62728",  # 0.1
+        "#ff7f0e",  # 0.3
+        "#bcbd22",  # 0.5
+        "#2ca02c",  # 0.8
+        "#17becf",  # 1.1
+        "#1f77b4",  # 1.4
+        "#9467bd",  # 1.7
+    ]
+
+    # Figure 3: 3x4 vertically aligned C, dC/dV_SO, d^2C/dV_SO^2 grouped by U/t
+    fig, axes = plt.subplots(3, 4, figsize=(17.2, 11.0), constrained_layout=True, sharex="col")
+    col_tags = ["U/t = 30", "U/t = 60", "U/t = 90", "U/t = 120"]
+    d1_ylims = [(-0.56, 0.08), (-4.1, 0.65), (-2.3, 1.55), (-2.3, 0.45)]
+    d2_ylims = [(-2.8, 1.9), (-22.0, 31.5), (-10.0, 14.5), (-7.5, 13.5)]
+
+    for iu, U in enumerate(U_LIST):
+        # Row 0: C_band
+        ax0 = axes[0, iu]
+        ax1 = axes[1, iu]
+        ax2 = axes[2, iu]
+        for in_, n in enumerate(N_LIST):
+            _plot_sc_normal_segments(ax0, vsos, C_band[iu, in_, :, 0], sc_mask[iu, in_, :], n_colors[in_], fr"$n={n:.1f}$")
+            _plot_sc_normal_segments(ax1, vsos, d1[iu, in_, :, 0], sc_mask[iu, in_, :], n_colors[in_], fr"$n={n:.1f}$")
+            _plot_sc_normal_segments(ax2, vsos, d2[iu, in_, :, 0], sc_mask[iu, in_, :], n_colors[in_], fr"$n={n:.1f}$")
+
+        ax0.set_title(fr"$({chr(97+iu)})$ {col_tags[iu]} ($\mathbf{{r}}=(0.25,0)a$)", fontsize=10.8)
+        ax0.set_xlim(0.0, 2.0)
+        ax0.set_ylim(-0.02, 1.03)
+        ax0.grid(alpha=0.25)
+        if iu == 0:
+            ax0.plot([], [], color="0.25", lw=2.0, ls="-", label="SC")
+            ax0.plot([], [], color="0.25", lw=1.7, ls="--", label="Normal")
+            ax0.plot([], [], marker="o", ms=4.0, mfc="white", mec="0.25", mew=1.2, ls="None", label=r"$V_c$")
+            ax0.legend(fontsize=7.2, ncol=2, loc="upper right", framealpha=0.92)
+        else:
+            ax0.legend(fontsize=7.3, ncol=2, loc="upper right", framealpha=0.92)
+
+        ax1.axhline(0.0, color="0.35", ls=":", lw=0.9)
+        ax1.set_title(fr"$({chr(101+iu)})$ First derivative $\partial C_{{\mathrm{{band}}}}/\partial V_{{\mathrm{{SO}}}}$", fontsize=10.2)
+        ax1.set_xlim(0.0, 2.0)
+        ax1.set_ylim(*d1_ylims[iu])
+        ax1.grid(alpha=0.25)
+
+        ax2.axhline(0.0, color="0.35", ls=":", lw=0.9)
+        ax2.set_title(fr"$({chr(105+iu)})$ Second derivative $\partial^2 C_{{\mathrm{{band}}}}/\partial V_{{\mathrm{{SO}}}}^2$", fontsize=10.2)
+        ax2.set_xlim(0.0, 2.0)
+        ax2.set_ylim(*d2_ylims[iu])
+        ax2.set_xlabel(r"Rashba spin--orbit coupling $V_{\mathrm{SO}}/t$", fontsize=10.2)
+        ax2.grid(alpha=0.25)
+
+        if iu in (2, 3):
+            ax1.annotate(r"$n=0.1$ dip" "\n" r"$(-6.91)$", xy=(0.55, d1_ylims[iu][0] + 0.05),
+                         xytext=(0.74, d1_ylims[iu][0] + 0.35),
+                         arrowprops=dict(arrowstyle="->", color="#d62728", lw=0.9),
+                         fontsize=7.6, color="#a01a1a")
+            ax2.annotate(r"$n=0.1$ ESD spike" "\n" r"$(-49.5,\, +69.1)$", xy=(0.60, d2_ylims[iu][1] - 0.5),
+                         xytext=(0.74, d2_ylims[iu][1] - 4.3),
+                         arrowprops=dict(arrowstyle="->", color="#d62728", lw=0.9),
+                         fontsize=7.6, color="#a01a1a")
+
+    axes[0, 0].set_ylabel(r"$C_{\mathrm{band}}$", fontsize=10.5)
+    axes[1, 0].set_ylabel(r"$\partial C_{\mathrm{band}} / \partial V_{\mathrm{SO}}$ [$t^{-1}$]", fontsize=10.5)
+    axes[2, 0].set_ylabel(r"$\partial^2 C_{\mathrm{band}} / \partial V_{\mathrm{SO}}^2$ [$t^{-2}$]", fontsize=10.5)
+
+    fig.suptitle(
+        r"Helicity-band concurrence $C_{\mathrm{band}}$ and derivatives $\partial C_{\mathrm{band}}/\partial V_{\mathrm{SO}}$, $\partial^2 C_{\mathrm{band}}/\partial V_{\mathrm{SO}}^2$ across $U/t$ and $n$ ($\Delta_t=4.5t$, $T=0$, $N_k=201$)",
+        fontsize=11.8, fontweight="bold"
+    )
+    fig.savefig(FIGS / "band_concurrence_derivatives_by_U.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+    # Figure 4: 2x4 First derivative by fixed filling n + panel (h) at r=(0.50,0)a & (1,0)a
+    u_colors = {30.0: "#1f77b4", 60.0: "#2ca02c", 90.0: "#ff7f0e", 120.0: "#d62728"}
+    ptags = ["(a)", "(b)", "(c)", "(d)", "(e)", "(f)", "(g)", "(h)"]
+
+    fig, axes = plt.subplots(2, 4, figsize=(16.5, 8.6), constrained_layout=True)
+    for in_, n in enumerate(N_LIST):
+        ax = axes[in_ // 4, in_ % 4]
+        ax.axhline(0.0, color="0.35", ls=":", lw=0.9)
+        for iu, U in enumerate(U_LIST):
+            _plot_sc_normal_segments(ax, vsos, d1[iu, in_, :, 0], sc_mask[iu, in_, :], u_colors[U], fr"$U/t={int(U)}$")
+        ax.set_title(fr"{ptags[in_]} $\partial C_{{\mathrm{{band}}}}/\partial V_{{\mathrm{{SO}}}}$ at $n = {n:.1f}$", fontsize=10.3)
+        ax.set_xlim(0.0, 2.0)
+        ax.grid(alpha=0.25)
+        if in_ == 0:
+            ax.plot([], [], color="0.25", lw=2.0, ls="-", label="SC")
+            ax.plot([], [], color="0.25", lw=1.7, ls="--", label="Normal")
+            ax.legend(fontsize=7.5, ncol=2, loc="lower right", framealpha=0.92)
+        elif in_ == 6:
+            ax.legend(fontsize=7.8, loc="lower right", framealpha=0.92)
+        if in_ >= 4:
+            ax.set_xlabel(r"$V_{\mathrm{SO}}/t$", fontsize=10)
+        if in_ % 4 == 0:
+            ax.set_ylabel(r"$\partial C_{\mathrm{band}}/\partial V_{\mathrm{SO}}$ [$t^{-1}$]", fontsize=10)
+
+    ax = axes[1, 3]
+    ax.axhline(0.0, color="0.35", ls=":", lw=0.9)
+    ax.plot(vsos, d1[1, 0, :, 1], color="#2ca02c", lw=2.0, ls="-", label=r"$n=0.1, U=60t, 0.50a$")
+    ax.plot(vsos, d1[2, 0, :, 1], color="#ff7f0e", lw=2.0, ls="-", label=r"$n=0.1, U=90t, 0.50a$")
+    ax.plot(vsos, d1[2, 1, :, 1], color="#d62728", lw=1.8, ls="-", label=r"$n=0.3, U=90t, 0.50a$")
+    ax.plot(vsos, d1[1, 0, :, 2], color="#2ca02c", lw=1.8, ls="--", label=r"$n=0.1, U=60t, (1,0)a$")
+    ax.plot(vsos, d1[2, 0, :, 2], color="#ff7f0e", lw=1.8, ls="--", label=r"$n=0.1, U=90t, (1,0)a$")
+    ax.set_title(r"(h) Larger separations: $0.50a$ & $(1,0)a$", fontsize=10.3)
+    ax.set_xlim(0.0, 2.0)
+    ax.set_xlabel(r"$V_{\mathrm{SO}}/t$", fontsize=10)
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=7.2, loc="lower right", framealpha=0.92)
+    fig.suptitle(
+        r"First derivative $\partial C_{\mathrm{band}}/\partial V_{\mathrm{SO}}$ by fixed filling $n$ ($\mathbf{r}=(0.25,0)a$ in (a)--(g); solid: SC, dashed: Normal)",
+        fontsize=11.8, fontweight="bold"
+    )
+    fig.savefig(FIGS / "band_dC_dVso_by_n.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+    # Figure 5: 2x4 Second derivative by fixed filling n + panel (h) at r=(0.50,0)a & (1,0)a
+    fig, axes = plt.subplots(2, 4, figsize=(16.5, 8.6), constrained_layout=True)
+    for in_, n in enumerate(N_LIST):
+        ax = axes[in_ // 4, in_ % 4]
+        ax.axhline(0.0, color="0.35", ls=":", lw=0.9)
+        for iu, U in enumerate(U_LIST):
+            _plot_sc_normal_segments(ax, vsos, d2[iu, in_, :, 0], sc_mask[iu, in_, :], u_colors[U], fr"$U/t={int(U)}$")
+        ax.set_title(fr"{ptags[in_]} $\partial^2 C_{{\mathrm{{band}}}}/\partial V_{{\mathrm{{SO}}}}^2$ at $n = {n:.1f}$", fontsize=10.3)
+        ax.set_xlim(0.0, 2.0)
+        ax.grid(alpha=0.25)
+        if in_ == 0:
+            ax.plot([], [], color="0.25", lw=2.0, ls="-", label="SC")
+            ax.plot([], [], color="0.25", lw=1.7, ls="--", label="Normal")
+            ax.legend(fontsize=7.5, ncol=2, loc="upper right", framealpha=0.92)
+        elif in_ == 6:
+            ax.legend(fontsize=7.8, loc="lower right", framealpha=0.92)
+        if in_ >= 4:
+            ax.set_xlabel(r"$V_{\mathrm{SO}}/t$", fontsize=10)
+        if in_ % 4 == 0:
+            ax.set_ylabel(r"$\partial^2 C_{\mathrm{band}}/\partial V_{\mathrm{SO}}^2$ [$t^{-2}$]", fontsize=10)
+
+    ax = axes[1, 3]
+    ax.axhline(0.0, color="0.35", ls=":", lw=0.9)
+    ax.plot(vsos, d2[1, 0, :, 1], color="#2ca02c", lw=2.0, ls="-", label=r"$n=0.1, U=60t, 0.50a$")
+    ax.plot(vsos, d2[2, 0, :, 1], color="#ff7f0e", lw=2.0, ls="-", label=r"$n=0.1, U=90t, 0.50a$")
+    ax.plot(vsos, d2[2, 1, :, 1], color="#d62728", lw=1.8, ls="-", label=r"$n=0.3, U=90t, 0.50a$")
+    ax.plot(vsos, d2[1, 0, :, 2], color="#2ca02c", lw=1.8, ls="--", label=r"$n=0.1, U=60t, (1,0)a$")
+    ax.plot(vsos, d2[2, 0, :, 2], color="#ff7f0e", lw=1.8, ls="--", label=r"$n=0.1, U=90t, (1,0)a$")
+    ax.set_title(r"(h) Larger separations: $0.50a$ & $(1,0)a$", fontsize=10.3)
+    ax.set_xlim(0.0, 2.0)
+    ax.set_xlabel(r"$V_{\mathrm{SO}}/t$", fontsize=10)
+    ax.grid(alpha=0.25)
+    ax.legend(fontsize=7.2, loc="lower right", framealpha=0.92)
+    fig.suptitle(
+        r"Second derivative $\partial^2 C_{\mathrm{band}}/\partial V_{\mathrm{SO}}^2$ by fixed filling $n$ ($\mathbf{r}=(0.25,0)a$ in (a)--(g); solid: SC, dashed: Normal)",
+        fontsize=11.8, fontweight="bold"
+    )
+    fig.savefig(FIGS / "band_d2C_dVso2_by_n.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return d1, d2
+
+
 def main() -> None:
     if "--plot-only" in sys.argv:
         npz = np.load(DATA / "band_concurrence_vs_vso_Un.npz")
         res = {k: npz[k] for k in npz.files}
         make_figures(res)
-        print("[band-vso] Regenerated figures from cached .npz")
+        d1, d2 = make_derivative_figures(res)
+        # Keep cached .npz and .json updated with d1, d2
+        np.savez_compressed(
+            DATA / "band_concurrence_vs_vso_Un.npz",
+            **{k: res[k] for k in res},
+            dC_dVso=d1,
+            d2C_dVso2=d2,
+        )
+        rep_path = REPORTS / "band_concurrence_vs_vso_Un.json"
+        if rep_path.exists():
+            rep = json.loads(rep_path.read_text(encoding="utf-8"))
+            vsos = res["V_SO"]
+            for row in rep["summary"]:
+                iu = U_LIST.index(row["U"])
+                in_ = N_LIST.index(row["n"])
+                s1 = d1[iu, in_, :, 0]
+                s2 = d2[iu, in_, :, 0]
+                row["dC_dVso_025_range"] = [float(np.min(s1)), float(np.max(s1))]
+                row["V_SO_at_min_dC"] = float(vsos[int(np.argmin(s1))])
+                row["d2C_dVso2_025_range"] = [float(np.min(s2)), float(np.max(s2))]
+                row["V_SO_at_max_d2C"] = float(vsos[int(np.argmax(s2))])
+            rep_path.write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        print("[band-vso] Regenerated all concurrence and derivative figures from cached .npz")
         return
     res = run_sweep()
+    d1, d2 = compute_vso_derivatives(res["V_SO"], res["C_band"])
     np.savez_compressed(
         DATA / "band_concurrence_vs_vso_Un.npz",
         U_list=np.array(res["U_list"]),
@@ -370,6 +563,8 @@ def main() -> None:
         V_SO=res["V_SO"],
         r_vecs=res["r_vecs"],
         C_band=res["C_band"],
+        dC_dVso=d1,
+        d2C_dVso2=d2,
         sc_mask=res["sc_mask"],
         pol_band=res["pol_band"],
         max_gap=res["max_gap"],
@@ -383,6 +578,8 @@ def main() -> None:
             c25 = res["C_band"][iu, in_, :, 0]
             c50 = res["C_band"][iu, in_, :, 1]
             c100 = res["C_band"][iu, in_, :, 2]
+            s1 = d1[iu, in_, :, 0]
+            s2 = d2[iu, in_, :, 0]
             sc = res["sc_mask"][iu, in_, :]
             transitions = [
                 float(res["V_SO"][k])
@@ -402,6 +599,10 @@ def main() -> None:
                 "C_050_range": [float(np.min(c50)), float(np.max(c50))],
                 "C_100_range": [float(np.min(c100)), float(np.max(c100))],
                 "pol_range": [float(np.min(res["pol_band"][iu, in_])), float(np.max(res["pol_band"][iu, in_]))],
+                "dC_dVso_025_range": [float(np.min(s1)), float(np.max(s1))],
+                "V_SO_at_min_dC": float(res["V_SO"][int(np.argmin(s1))]),
+                "d2C_dVso2_025_range": [float(np.min(s2)), float(np.max(s2))],
+                "V_SO_at_max_d2C": float(res["V_SO"][int(np.argmax(s2))]),
             })
 
     report = {
@@ -423,6 +624,7 @@ def main() -> None:
     (REPORTS / "band_concurrence_vs_vso_Un.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     make_figures(res)
+    make_derivative_figures(res)
     print("[band-vso] Validation:", json.dumps(res["validation"], indent=2))
     print(f"[band-vso] Finished in {res['elapsed_sec']:.1f}s")
 
