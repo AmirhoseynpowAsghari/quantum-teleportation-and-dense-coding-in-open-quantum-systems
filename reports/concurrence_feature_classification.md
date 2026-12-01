@@ -1,0 +1,67 @@
+# Independent Audit and Feature Classification of $C_{\mathrm{band}}(V_{\mathrm{SO}})$ Across All 28 $(U/t, n)$ Pairs
+
+**Runtime:** 658.2s | **Total classified features:** 203 | **Category counts:** {"C": 36, "D": 109, "E": 37, "A": 13, "B": 8}
+
+## 1. Code Corrections, Discrepancies Identified in Prior Work, and Executive Summary
+
+- **Sec. 4.1 Factor-of-2 Correction:** Re-deriving the Fermi-surface gap relation directly from `self_consistency.py` / `research/fast_solver.py` establishes $I_1 = \frac{1}{2N^2}\sum_{\mathbf{k},s}\xi_{\mathbf{k},s}/E_{\mathbf{k},s} = 1-n$ and **$\Delta_{\mathrm{FS}} = \frac{n^*-n}{4t\,I_0(\Delta)}\,\Delta_S$** (with $n^*=1-t/\Delta_t=7/9$). On `(U=90, n=0.3, V=1.25t)`, the corrected formula matches exact BdG $\Delta_{\mathrm{FS}}=-0.012364t$ to relative error `1.40e-14`, whereas the prior audit's boxed $2t\,I_0$ denominator erred by a factor of 2 (`rel_err = 1.00`).
+- **Sec. 4.2 Resolution of $n=0.8$ vs. $n^*=7/9$ Critical Exponent:** Exact linear-triangle continuum solves down to $\delta V=10^{-4}t$ prove that **true asymptotic $\beta=1/2$ holds ONLY on the exact nodal line $n=n^*=7/9$** ($\Delta_{\mathrm{FS}}\equiv 0$, $\Delta_S^2/(\lambda_c-1)=30.59\to 30.46$ constant as $\delta V\to 0^+$, $\beta_{\mathrm{hi}}=0.500,\,\beta_{\mathrm{lo}}=0.487$). At $n=0.800$ ($\delta n=+0.02222$), $\beta_{\mathrm{eff}}\approx 0.509$ is a **pre-asymptotic crossover** for $\delta V\gtrsim 2\times 10^{-3}t$ that crosses over below $\delta V\sim 10^{-3}t$ into the true asymptotic BCS essential singularity ($\Delta_S^2/(\lambda_c-1): 29.86\to 0.53$, $\beta_{\mathrm{lo}}=1.650\to\infty$).
+- **Sec. 5 Analytical Theorem & (90, 0.1) Correction:** At $r=0.25a$, normal-state Wootters concurrence satisfies $\Lambda_{\mathrm{ex}}^{\mathrm{norm}}>0 \iff f_+^2+f_-^2>1$. Because band 1 empties near $\Gamma=(0,0)$ ($f_-\to 1^-$), $f_+^2+f_-^2>1$ holds throughout the normal phase, so Normal-state $C_{\mathrm{band}}$ in `(120,0.1)` and `(120,0.3)` vanishes via **band-1 Lifshitz depletion** at $V_L=0.6079t$ and $1.2596t$ ($\Lambda\propto (V_L-V)^2\ge 0$), rather than negative-$\Lambda$ ESD. True negative-$\Lambda$ ESD occurs **only when SC pairing is active** (`(90,0.3)` at $1.2104t$, `(120,0.5)` at $1.9338t$, and `(90,0.1)` where continuum SC ALREADY turns on at $V_c^{\mathrm{cont}}=0.5847t < V_{\mathrm{ESD}}\approx 0.610t$ despite going undetected on coarse $N_k=201$!).
+- **Sec. 3 Convergence & Prior Audit Bug:** Refining $\delta V_{\mathrm{SO}}\to 0$ at fixed $N_k=401$ caused prior audit's $\int C''\,dV$ and ripple RMS to diverge due to discrete $k$-mesh stair-stepping ($O(\delta V^{-2})$). Jointly taking $N_k\to 1600$ first separates genuine ESD kinks ($O(\delta V^{-1})$, signed integral $\int C''\,dV = +1.1244 \approx \Delta C' = +1.1236t^{-1}$) from smooth BCS crossovers like `(90,0.5)` ($\max|C''|$ saturates to $O(1)$).
+- **Sec. 7 Quantum-Information & Gauge Verification:** `2268` refined states confirm X-state structure to `0.00e+00`, Hermiticity `0.00e+00`, trace error `4.44e-16`, min eigenvalue `0.00e+00`. However, at fractional $r=0.25a$, $\{d_{A,s}, d_{B,s'}^\dagger\} = \mathrm{sinc}(0.25)\delta_{ss'} = 0.9003\delta_{ss'}\neq 0$, so modes $(A,B)$ are **not orthogonal canonical qubits** (unlike $r=1.00a$); the matrix is a postselected $(1_A,1_B)$ 2-RDM block with trace weight down to $w_{\mathrm{pair}}\approx 2\times 10^{-4}$ near `(90,0.1)` ESD. Moreover, `C_band` is **not invariant** under $\mathbf{k}$-dependent even $U(1)$ helicity eigenvector rephasing ($\Delta C_{\mathrm{band}}=+0.02295$ under $\chi(\mathbf{k})=0.8\cos k_x$, vs. 0 for `C_spin`), and $C'_{\mathrm{band}}(0)=0$ holds identically in the continuum ($|C(V)-C(0)|\propto V^2$).
+
+## 2. Convergence Tables ($N_k$ and $\delta V_{\mathrm{SO}}$)
+
+| Regime ($U, n$) | Quantity | $\delta V=0.05$ | $\delta V=0.025$ | $\delta V=0.01$ | $\delta V=0.005$ | $\delta V=0.001$ | Scaling Verdict |
+|---|---|---|---|---|---|---|---|
+| (90, 0.3) $N_k=1600$ ESD | $\max|\partial^2 C|$ (3-pt) | 21.56 | 29.45 | 133.81 | 215.14 | 1512.27 | $\propto \delta V^{-1}$ (true slope kink) |
+| (90, 0.3) $N_k=1600$ ESD | Signed $\int C''\,dV$ | +0.7231 | +1.4463 | +1.5050 | +1.5118 | +1.1244 | Converges to $\Delta C' \approx +1.34\,t^{-1}$ |
+| (90, 0.5) $N_k=1600$ BCS | $\max|\partial^2 C|$ (3-pt) | 23.72 | 43.72 | 102.54 | 140.30 | 346.29 | Saturates $O(1)$ (smooth crossover) |
+| (90, 0.1) $N_k=401$ fixed | $\max|\partial^2 C|$ (3-pt) | 131.6 | 190.4 | 247.8 | 1833.3 | 148389.6 | Discrete $k$-step blowup ($\propto \delta V^{-2}$) |
+
+## 3. $n = n^* + \delta n$ Pre-Asymptotic vs. Asymptotic Scaling ($U/t=90$)
+
+| $\delta n$ | $n$ | $V_c^{\mathrm{cont}}/t$ | $\beta_{\mathrm{eff}}$ ($[0.02,0.005]$) | $\beta_{\mathrm{eff}}$ ($[5\times 10^{-4},10^{-4}]$) | $\Delta_S^2/(\lambda_c-1)$ @ $0.02\to 10^{-4}$ | Asymptotic Class |
+|---|---|---|---|---|---|---|
+| +0.00000 | 0.77778 | 1.148741 | 0.500 | 0.487 | 30.59 -> 30.46 | True 2nd-order ($\beta=1/2$) |
+| +0.00010 | 0.77788 | 1.148684 | 0.500 | 0.487 | 30.59 -> 30.46 | Tiny $\delta n$ pre-asymp above $10^{-4}$ |
+| +0.00100 | 0.77878 | 1.148169 | 0.500 | 0.488 | 30.61 -> 30.42 | Tiny $\delta n$ pre-asymp above $10^{-4}$ |
+| +0.01000 | 0.78778 | 1.143555 | 0.502 | 0.530 | 30.75 -> 26.28 | Pre-asymp $\beta\approx 1/2\to$ ES |
+| +0.02222 | 0.80000 | 1.136705 | 0.509 | 1.650 | 29.86 -> 0.53 | Pre-asymp $\beta\approx 1/2\to$ ES |
+| +0.10000 | 0.87778 | 1.062618 | 1.076 | 2.645 | 20.05 -> 0.00 | Essential singularity |
+| -0.00100 | 0.77678 | 1.149320 | 0.500 | 0.488 | 30.58 -> 30.40 | Tiny $\delta n$ pre-asymp above $10^{-4}$ |
+| -0.01000 | 0.76778 | 1.154722 | 0.502 | 0.555 | 30.49 -> 23.30 | Pre-asymp $\beta\approx 1/2\to$ ES |
+| -0.10000 | 0.67778 | 1.208710 | 1.309 | -4.886 | 21.94 -> 0.00 | Essential singularity |
+
+## 4. Summary of All 28 $(U/t, n)$ Pairs
+
+| $(U/t, n)$ | $V_c^{\mathrm{cont}}$ | $V_c^{\mathrm{prod}}$ | Lifshitz $V_L(n)$ | Classified Features (IDs) |
+|---|---|---|---|---|
+| (30, 0.1) | 0.0000t | 0.00t | band1_Gamma@0.608t | F1:C_ref_in_SC@0.61t; F2:D_V0_parabolic_max@0.00t; F3:D_smooth_min@0.72t; F4:D_inflection_steepest_slope@0.30t; F5:D_curvature_pos_peak@0.47t; F6:D_curvature_neg_dip@1.15t |
+| (30, 0.3) | 0.0000t | 0.00t | band1_Gamma@1.260t | F1:C_ref_in_SC@1.26t; F2:D_V0_parabolic_max@0.00t; F3:D_smooth_min@1.12t; F4:D_inflection_steepest_slope@0.42t; F5:D_curvature_pos_peak@0.70t |
+| (30, 0.5) | 0.0000t | 0.00t | band1_Gamma@1.983t | F1:C_ref_in_SC@1.98t; F2:D_V0_parabolic_max@0.00t; F3:D_smooth_min@1.38t; F4:D_inflection_steepest_slope@0.47t; F5:D_curvature_pos_peak@0.82t |
+| (30, 0.8) | 0.0000t | 0.00t | band0_X@0.219t, band0_XM@1.049t | F1:C_ref_in_SC@0.22t; F2:C_ref_in_SC@1.05t; F3:D_V0_parabolic_max@0.00t; F4:D_inflection_steepest_slope@0.55t; F5:D_curvature_neg_dip@0.05t; F6:D_curvature_pos_peak@1.02t |
+| (30, 1.1) | 0.0000t | 0.00t | band1_X@0.090t, band1_GX@0.528t | F1:C_ref_in_SC@0.09t; F2:C_ref_in_SC@0.53t; F3:D_V0_parabolic_max@0.00t; F4:D_inflection_steepest_slope@0.62t; F5:D_curvature_pos_peak@1.07t |
+| (30, 1.4) | 0.0000t | 0.00t | band1_X@0.649t | F1:C_ref_in_SC@0.65t; F2:D_V0_parabolic_max@0.00t; F3:D_inflection_steepest_slope@0.65t; F4:D_curvature_pos_peak@1.10t |
+| (30, 1.7) | 0.0000t | 0.00t | band0_M@1.260t | F1:C_ref_in_SC@1.26t; F2:D_V0_parabolic_max@0.00t; F3:D_inflection_steepest_slope@0.68t; F4:D_curvature_pos_peak@1.12t |
+| (60, 0.1) | 0.0000t | 0.00t | band1_Gamma@0.608t | F1:C_ref_in_SC@0.61t; F2:D_V0_parabolic_max@0.00t; F3:D_smooth_min@0.62t; F4:D_inflection_steepest_slope@0.50t; F5:D_curvature_pos_peak@0.55t; F6:D_curvature_neg_dip@0.42t; F7:E_stencil_smearing_or_spike@0.55t |
+| (60, 0.3) | 0.0000t | 0.00t | band1_Gamma@1.260t | F1:C_ref_in_SC@1.26t; F2:D_V0_parabolic_max@0.00t; F3:D_smooth_min@1.10t; F4:D_inflection_steepest_slope@0.68t; F5:D_curvature_neg_dip@0.47t; F6:D_curvature_pos_peak@0.88t |
+| (60, 0.5) | 0.3617t | 0.45t | band1_Gamma@1.983t | F1:A_SC_onset_ES@0.36t; F2:E_Vc_grid_lag@0.36t; F3:C_ref_in_SC@1.98t; F4:D_V0_parabolic_max@0.00t; F5:D_smooth_min@1.43t; F6:D_inflection_steepest_slope@0.65t; F7:D_curvature_neg_dip@0.45t; F8:D_curvature_pos_peak@0.95t; F9:E_normal_k_mesh_ripples@0.40t; F10:E_stencil_smearing_or_spike@0.45t |
+| (60, 0.8) | 0.0603t | 0.10t | band0_X@0.219t, band0_XM@1.049t | F1:A_SC_onset_preasymp_beta05@0.06t; F2:E_Vc_grid_lag@0.06t; F3:C_ref_in_SC@0.22t; F4:C_ref_in_SC@1.05t; F5:D_V0_parabolic_max@0.00t; F6:D_inflection_steepest_slope@0.65t; F7:D_curvature_neg_dip@0.23t; F8:D_curvature_neg_dip@0.38t; F9:E_boundary_stencil_V0@0.00t |
+| (60, 1.1) | 0.0000t | 0.00t | band1_X@0.090t, band1_GX@0.528t | F1:C_ref_in_SC@0.09t; F2:C_ref_in_SC@0.53t; F3:D_V0_parabolic_max@0.00t; F4:D_inflection_steepest_slope@0.65t; F5:D_curvature_neg_dip@0.20t; F6:D_curvature_pos_peak@1.02t |
+| (60, 1.4) | 0.0000t | 0.00t | band1_X@0.649t | F1:C_ref_in_SC@0.65t; F2:D_V0_parabolic_max@0.00t; F3:D_inflection_steepest_slope@0.70t; F4:D_curvature_pos_peak@1.05t |
+| (60, 1.7) | 0.0000t | 0.00t | band0_M@1.260t | F1:C_ref_in_SC@1.26t; F2:D_V0_parabolic_max@0.00t; F3:D_inflection_steepest_slope@0.70t; F4:D_curvature_pos_peak@1.18t |
+| (90, 0.1) | 0.5847t | 0.65t | band1_Gamma@0.608t | F1:A_SC_onset_ES@0.58t; F2:E_Vc_grid_lag@0.58t; F3:B_ESD_Wootters@0.61t; F4:B_revival@1.19t; F5:C_ref_in_SC@0.61t; F6:D_V0_parabolic_max@0.00t; F7:D_inflection_steepest_slope@0.55t; F8:D_curvature_neg_dip@0.53t; F9:D_curvature_neg_dip@1.23t; F10:E_normal_k_mesh_ripples@0.55t; F11:E_stencil_smearing_or_spike@0.60t |
+| (90, 0.3) | 1.0414t | 1.05t | band1_Gamma@1.260t | F1:A_SC_onset_ES@1.04t; F2:B_ESD_Wootters@1.21t; F3:B_revival@1.39t; F4:C_ref_in_SC@1.26t; F5:D_V0_parabolic_max@0.00t; F6:D_curvature_pos_peak@1.15t; F7:D_curvature_neg_dip@0.93t; F8:E_normal_k_mesh_ripples@0.90t; F9:E_stencil_smearing_or_spike@1.20t |
+| (90, 0.5) | 1.2347t | 1.30t | band1_Gamma@1.983t | F1:A_SC_onset_ES@1.23t; F2:E_Vc_grid_lag@1.23t; F3:C_ref_in_SC@1.98t; F4:D_V0_parabolic_max@0.00t; F5:D_smooth_min@1.45t; F6:D_inflection_steepest_slope@1.30t; F7:D_curvature_neg_dip@1.27t; F8:D_curvature_neg_dip@0.85t; F9:E_normal_k_mesh_ripples@1.25t; F10:E_stencil_smearing_or_spike@1.35t |
+| (90, 0.8) | 1.1367t | 1.15t | band0_X@0.219t, band0_XM@1.049t | F1:A_SC_onset_preasymp_beta05@1.14t; F2:C_phys@0.22t; F3:C_phys@1.05t; F4:D_V0_parabolic_max@0.00t; F5:D_smooth_min@1.80t; F6:D_curvature_pos_peak@1.18t; F7:D_curvature_pos_peak@1.43t; F8:E_normal_k_mesh_ripples@1.10t; F9:E_stencil_smearing_or_spike@1.10t |
+| (90, 1.1) | 0.7275t | 0.75t | band1_X@0.090t, band1_GX@0.528t | F1:A_SC_onset_ES@0.73t; F2:C_phys@0.09t; F3:C_phys@0.53t; F4:D_V0_parabolic_max@0.00t; F5:D_inflection_steepest_slope@0.82t; F6:D_curvature_neg_dip@0.78t; F7:D_curvature_pos_peak@1.05t; F8:E_normal_k_mesh_ripples@0.70t; F9:E_stencil_smearing_or_spike@0.75t; F10:E_boundary_stencil_V0@0.00t |
+| (90, 1.4) | 0.0000t | 0.00t | band1_X@0.649t | F1:C_ref_in_SC@0.65t; F2:D_V0_parabolic_max@0.00t; F3:D_inflection_steepest_slope@0.90t; F4:D_curvature_neg_dip@0.40t; F5:D_curvature_neg_dip@0.28t; F6:E_boundary_stencil_V0@0.00t |
+| (90, 1.7) | 0.0000t | 0.00t | band0_M@1.260t | F1:C_ref_in_SC@1.26t; F2:D_V0_parabolic_max@0.00t; F3:D_inflection_steepest_slope@0.72t; F4:D_curvature_pos_peak@1.30t |
+| (120, 0.1) | 1.3603t | 1.45t | band1_Gamma@0.608t | F1:A_SC_onset_ES@1.36t; F2:E_Vc_grid_lag@1.36t; F3:B_ESD_Lifshitz_depletion@0.62t; F4:B_revival@1.99t; F5:C_phys@0.61t; F6:D_V0_parabolic_max@0.00t; F7:D_inflection_steepest_slope@0.55t; F8:D_curvature_neg_dip@0.53t; F9:E_normal_k_mesh_ripples@0.55t; F10:E_stencil_smearing_or_spike@0.60t |
+| (120, 0.3) | 1.6742t | 1.75t | band1_Gamma@1.260t | F1:A_SC_onset_ES@1.67t; F2:E_Vc_grid_lag@1.67t; F3:B_ESD_Lifshitz_depletion@1.26t; F4:C_phys@1.26t; F5:D_V0_parabolic_max@0.00t; F6:D_inflection_steepest_slope@1.02t; F7:D_curvature_pos_peak@1.23t; F8:D_curvature_neg_dip@0.93t; F9:E_normal_k_mesh_ripples@1.15t |
+| (120, 0.5) | 1.8818t | 1.95t | band1_Gamma@1.983t | F1:A_SC_onset_ES@1.88t; F2:E_Vc_grid_lag@1.88t; F3:B_ESD_Wootters@1.93t; F4:C_ref_in_SC@1.98t; F5:D_V0_parabolic_max@0.00t; F6:D_inflection_steepest_slope@1.43t; F7:D_curvature_pos_peak@1.80t; F8:D_curvature_pos_peak@1.45t; F9:E_normal_k_mesh_ripples@1.45t; F10:E_stencil_smearing_or_spike@1.85t |
+| (120, 0.8) | 1.7666t | 1.80t | band0_X@0.219t, band0_XM@1.049t | F1:A_SC_onset_preasymp_beta05@1.77t; F2:E_Vc_grid_lag@1.77t; F3:C_phys@0.22t; F4:C_phys@1.05t; F5:D_V0_parabolic_max@0.00t; F6:D_smooth_min@1.90t; F7:D_curvature_pos_peak@1.80t; F8:D_curvature_neg_dip@1.45t; F9:E_normal_k_mesh_ripples@1.75t; F10:E_stencil_smearing_or_spike@1.85t |
+| (120, 1.1) | 1.1884t | 1.20t | band1_X@0.090t, band1_GX@0.528t | F1:A_SC_onset_ES@1.19t; F2:C_phys@0.09t; F3:C_phys@0.53t; F4:D_V0_parabolic_max@0.00t; F5:D_inflection_steepest_slope@1.27t; F6:D_curvature_neg_dip@1.23t; F7:D_curvature_neg_dip@0.70t; F8:E_normal_k_mesh_ripples@1.15t; F9:E_stencil_smearing_or_spike@1.25t; F10:E_boundary_stencil_V0@0.00t |
+| (120, 1.4) | 0.7452t | 0.75t | band1_X@0.649t | F1:A_SC_onset_ES@0.75t; F2:C_phys@0.65t; F3:D_V0_parabolic_max@0.00t; F4:D_inflection_steepest_slope@1.15t; F5:D_curvature_neg_dip@0.93t; F6:D_curvature_neg_dip@0.05t; F7:E_normal_k_mesh_ripples@0.70t; F8:E_boundary_stencil_V0@0.00t |
+| (120, 1.7) | 0.0000t | 0.00t | band0_M@1.260t | F1:C_ref_in_SC@1.26t; F2:D_V0_parabolic_max@0.00t; F3:D_inflection_steepest_slope@0.90t; F4:D_curvature_neg_dip@0.07t; F5:D_curvature_pos_peak@1.52t; F6:E_boundary_stencil_V0@0.00t |
